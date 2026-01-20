@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  face-detection:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - DETECTION_METHOD=opencv
+      - CONFIDENCE_THRESHOLD=0.5
+      - MAX_IMAGE_SIZE=2048
+      - LOG_LEVEL=INFO
+    volumes:
+      - ./uploads:/app/uploads
+      - ./output:/app/output
+      - ./logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  face-detection-dev:
+    build: .
+    ports:
+      - "5001:5000"
+    environment:
+      - FLASK_ENV=development
+      - FLASK_DEBUG=true
+      - DETECTION_METHOD=face_recognition
+      - CONFIDENCE_THRESHOLD=0.3
+      - LOG_LEVEL=DEBUG
+    volumes:
+      - .:/app
+      - ./uploads:/app/uploads
+      - ./output:/app/output
+      - ./logs:/app/logs
+    command: ["python", "app.py"]
+    restart: unless-stopped
+    profiles:
+      - dev
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - face-detection
+    restart: unless-stopped
+    profiles:
+      - production
+
+volumes:
+  uploads:
+  output:
+  logs:
+
